@@ -1,145 +1,349 @@
 
+"""
+Week 1 - Day 3 - Task 1
+Capture a Live Cricket Score using Playwright
 
-# STEP 1 - IMPORT THE REQUIRED PLAYWRIGHT TOOLS
-# os reads the environment variable used to switch headed/headless mode.
-# Path builds the screenshot path relative to this Python file.
+Target: Australia vs New Zealand
+Supports: Headed and Headless execution
+"""
+
+# ================================================================
+# STEP 1 - IMPORT REQUIRED PLAYWRIGHT TOOLS
+# ================================================================
+
 from pathlib import Path
 import os
 
-# sync_playwright is the synchronous Playwright API requested by the task.
-# PlaywrightTimeoutError helps us handle an element that does not appear.
 from playwright.sync_api import (
     sync_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
 
 
+# ================================================================
 # STEP 2 - CONFIGURATION
-CRICBUZZ_URL = "https://www.cricbuzz.com/cricket-match/live-scores"
+# ================================================================
 
-# CSS selector based on the HTML classes you supplied.
-# Attribute selectors [class~="..."] match one complete class token.
-# This avoids escaping the colon (:) and slash (/) in the original classes.
+CRICBUZZ_URL = (
+    "https://www.cricbuzz.com/cricket-match/live-scores"
+)
+
+# Identify Australia vs New Zealand using team image attributes.
+MATCH_CONTAINER_SELECTOR = (
+    'div.flex.flex-col.gap-3.my-2'
+    ':has(img[alt="australia"])'
+    ':has(img[alt="new-zealand"])'
+)
+
+# Identify Australia's score element.
 SCORE_SELECTOR = (
     'span.font-medium'
+    '[class~="wb:font-semibold"]'
     '[class~="text-cbTxtPrim"]'
+    '[class~="dark:text-cbWhite"]'
     '[class~="w-1/2"]'
     '[class~="truncate"]'
 )
 
-# This is the score text in the HTML element you supplied.
-# Update this value if the live India vs New Zealand score changes.
-SCORE_TEXT_HINT = "246-5"
-
 PROJECT_FOLDER = Path(__file__).resolve().parent
+
 SCREENSHOT_PATH = PROJECT_FOLDER / "score.png"
 
-# Default is headed mode so you can watch the browser.
-# Set PLAYWRIGHT_HEADLESS=true in PowerShell to hide the browser window.
-HEADLESS = os.getenv("PLAYWRIGHT_HEADLESS", "false").strip().lower() == "true"
+DEBUG_SCREENSHOT_PATH = (
+    PROJECT_FOLDER / "headless_debug.png"
+)
 
-# Maximum time Playwright should wait for the target score.
+# Default browser mode is headed.
+# Set PLAYWRIGHT_HEADLESS=true for headless execution.
+HEADLESS = (
+    os.getenv("PLAYWRIGHT_HEADLESS", "false")
+    .strip()
+    .lower() == "true"
+)
+
 SCORE_WAIT_TIMEOUT_MS = 30_000
 
 
-# STEP 3 - MAIN FUNCTION: keep the browser workflow in one place.
+# ================================================================
+# STEP 3 - MAIN FUNCTION
+# ================================================================
+
 def main() -> int:
+
     print("=" * 60)
-    print("WEEK 1 - DAY 3 - PLAYWRIGHT: INDIA vs NEW ZEALAND")
+    print("WEEK 1 - DAY 3 - PLAYWRIGHT: AUSTRALIA vs NEW ZEALAND")
     print("=" * 60)
 
-    print(f"\nBrowser mode: {'HEADLESS' if HEADLESS else 'HEADED'}")
+    print(
+        f"\nBrowser mode: "
+        f"{'HEADLESS' if HEADLESS else 'HEADED'}"
+    )
+
     print(f"Opening: {CRICBUZZ_URL}")
-    print(f"Looking for the supplied score text: {SCORE_TEXT_HINT}")
 
-    # The with block starts Playwright and releases its runtime on exit.
+    browser = None
+    page = None
+
+    # Track the current execution step for diagnostics.
+    current_step = "Browser initialization"
+
+    # Start Playwright and release its runtime on exit.
     with sync_playwright() as playwright:
 
-        # STEP 4 - LAUNCH CHROMIUM
-        # headless=False displays the browser; True hides its window.
-        browser = playwright.chromium.launch(headless=HEADLESS)
-
         try:
-            # STEP 5 - CREATE A NEW BROWSER TAB
-            # A page object represents one tab in the Chromium browser.
-            page = browser.new_page(
-                viewport={"width": 1440, "height": 1000}
+
+            # ====================================================
+            # STEP 4 - LAUNCH CHROMIUM
+            # ====================================================
+
+            current_step = "Chromium launch"
+
+            browser = playwright.chromium.launch(
+                headless=HEADLESS
             )
 
-            # STEP 6 - OPEN THE CRICBUZZ LIVE-SCORES PAGE
-            # domcontentloaded waits for the initial HTML to be parsed.
-            # JavaScript may render or update live score content afterwards.
+            print("\nChromium launched successfully.")
+
+            # ====================================================
+            # STEP 5 - CREATE A NEW BROWSER PAGE
+            # ====================================================
+
+            current_step = "Browser page creation"
+
+            page = browser.new_page(
+                viewport={
+                    "width": 1440,
+                    "height": 1000
+                }
+            )
+
+            # ====================================================
+            # STEP 6 - OPEN CRICBUZZ LIVE-SCORES PAGE
+            # ====================================================
+
+            current_step = "Page navigation"
+
             page.goto(
                 CRICBUZZ_URL,
                 wait_until="domcontentloaded",
                 timeout=60_000,
             )
 
-            # STEP 7 - LOCATE THE SCORE ELEMENT
-            # First locate elements with the inspected CSS classes.
-            # Then filter for the supplied score text to distinguish this
-            # score from other match scores shown on the same page.
-            score_locator = page.locator(SCORE_SELECTOR).filter(
-                has_text=SCORE_TEXT_HINT
-            ).first
+            print("\nCricbuzz page loaded successfully.")
 
-            # STEP 8 - WAIT FOR THE TARGET SCORE TO BECOME VISIBLE
-            # This waits for the condition; it does not use time.sleep().
+            # ====================================================
+            # STEP 7 - IDENTIFY THE MATCH CONTAINER
+            # ====================================================
+
+            current_step = "Match identification"
+
+            match_locator = page.locator(
+                MATCH_CONTAINER_SELECTOR
+            )
+
+            match_locator.wait_for(
+                state="visible",
+                timeout=SCORE_WAIT_TIMEOUT_MS,
+            )
+
+            print(
+                "Australia vs New Zealand match identified."
+            )
+
+            # ====================================================
+            # STEP 8 - LOCATE AUSTRALIA'S SCORE
+            # ====================================================
+
+            current_step = "Score element identification"
+
+            score_locator = match_locator.locator(
+                SCORE_SELECTOR
+            )
+
+            score_count = score_locator.count()
+
+            print(
+                f"Matching score elements: {score_count}"
+            )
+
+            if score_count != 1:
+                raise ValueError(
+                    "Expected exactly one Australia score element. "
+                    f"Found: {score_count}"
+                )
+
+            # ====================================================
+            # STEP 9 - WAIT FOR SCORE VISIBILITY
+            # ====================================================
+
+            current_step = "Score visibility"
+
             score_locator.wait_for(
                 state="visible",
                 timeout=SCORE_WAIT_TIMEOUT_MS,
             )
 
-            # STEP 9 - READ THE VISIBLE SCORE TEXT
-            # inner_text() reads the rendered text from the selected element.
+            # ====================================================
+            # STEP 10 - EXTRACT CURRENT SCORE
+            # ====================================================
+
+            current_step = "Score extraction"
+
             score_text = score_locator.inner_text().strip()
 
             if not score_text:
-                print("\nThe selected score element is visible but contains no text.")
-                return 1
+                raise ValueError(
+                    "Australia score element is empty."
+                )
 
-            # STEP 10 - PRINT THE SCORE IN THE TERMINAL
-            print("\nIndia vs New Zealand score captured:")
+            # ====================================================
+            # STEP 11 - PRINT SCORE IN TERMINAL
+            # ====================================================
+
+            current_step = "Terminal output"
+
+            print(
+                "\nAustralia vs New Zealand score captured:"
+            )
+
             print("-" * 60)
             print(score_text)
             print("-" * 60)
 
-            # STEP 11 - SAVE THE REQUIRED SCREENSHOT
-            # Capture the rendered Cricbuzz page as assignment evidence.
+            # ====================================================
+            # STEP 12 - SAVE SCREENSHOT
+            # ====================================================
+
+            current_step = "Screenshot capture"
+
             page.screenshot(
                 path=str(SCREENSHOT_PATH),
                 full_page=True,
             )
-            print(f"\nScreenshot saved: {SCREENSHOT_PATH}")
-            print("\nCapture completed.")
+
+            print(
+                f"\nScreenshot saved: {SCREENSHOT_PATH}"
+            )
+
+            print("\nCapture completed successfully.")
+
             return 0
 
+        # ========================================================
+        # STEP 13 - HANDLE PLAYWRIGHT TIMEOUT
+        # ========================================================
+
         except PlaywrightTimeoutError:
-            # A timeout means the exact score hint was not visible in time.
-            # It does not prove that no match is live: the score may have
-            # changed, the match may have left this page, or the site may
-            # have changed its HTML classes.
-            print("\nThe target score was not found within 30 seconds.")
-            print("Check these items:")
-            print(f"1. Has the India vs New Zealand score changed from {SCORE_TEXT_HINT}?")
-            print("2. If it changed, update SCORE_TEXT_HINT near the top of this file.")
-            print("3. Confirm the match is still listed on the Cricbuzz live-scores page.")
-            print("4. Reinspect the score element if Cricbuzz changed its HTML classes.")
+
+            print(
+                f"\nTimeout occurred during: {current_step}"
+            )
+
+            # Collect diagnostic information.
+            if page is not None:
+
+                try:
+
+                    print("\n--- DEBUG INFORMATION ---")
+
+                    print(f"Current URL: {page.url}")
+
+                    print(
+                        f"Page title: {page.title()}"
+                    )
+
+                    australia_count = page.locator(
+                        'img[alt="australia"]'
+                    ).count()
+
+                    new_zealand_count = page.locator(
+                        'img[alt="new-zealand"]'
+                    ).count()
+
+                    match_count = page.locator(
+                        MATCH_CONTAINER_SELECTOR
+                    ).count()
+
+                    print(
+                        f"Australia image count: "
+                        f"{australia_count}"
+                    )
+
+                    print(
+                        f"New Zealand image count: "
+                        f"{new_zealand_count}"
+                    )
+
+                    print(
+                        f"Match container count: "
+                        f"{match_count}"
+                    )
+
+                    # Capture the page for investigation.
+                    page.screenshot(
+                        path=str(DEBUG_SCREENSHOT_PATH),
+                        full_page=True,
+                    )
+
+                    print(
+                        f"\nDebug screenshot saved: "
+                        f"{DEBUG_SCREENSHOT_PATH}"
+                    )
+
+                except Exception as debug_error:
+
+                    print(
+                        f"Could not collect diagnostics: "
+                        f"{debug_error}"
+                    )
+
+            print("\nPossible reasons:")
+            print("1. Match information was not rendered.")
+            print("2. Cricbuzz changed its HTML structure.")
+            print("3. Headless execution received different content.")
+            print("4. The required element exceeded the timeout.")
+
             return 1
+
+        # ========================================================
+        # STEP 14 - HANDLE VALIDATION ERRORS
+        # ========================================================
+
+        except ValueError as error:
+
+            print(f"\nValidation error: {error}")
+            return 1
+
+        # ========================================================
+        # STEP 15 - HANDLE UNEXPECTED ERRORS
+        # ========================================================
 
         except Exception as error:
-            # Display navigation or unexpected browser errors clearly.
-            print(f"\nAn unexpected error occurred: {error}")
+
+            print(
+                f"\nUnexpected error during {current_step}: "
+                f"{error}"
+            )
+
             return 1
 
+        # ========================================================
+        # STEP 16 - CLEANUP
+        # ========================================================
+
         finally:
-            # STEP 12 - CLOSE THE BROWSER
-            # finally runs after success or failure, so Chromium is closed.
-            browser.close()
-            print("\nChromium browser closed.")
+
+            if browser is not None:
+
+                browser.close()
+
+                print("\nChromium browser closed.")
 
 
-# STEP 13 - PROGRAM ENTRY POINT
-# Run main() only when this Python file is executed directly.
+# ================================================================
+# STEP 17 - PROGRAM ENTRY POINT
+# ================================================================
+
 if __name__ == "__main__":
+
     raise SystemExit(main())

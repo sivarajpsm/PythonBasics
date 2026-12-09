@@ -164,7 +164,7 @@ def launch_stock_page_and_copy_text() -> str:
 
     chrome_path = find_chrome_executable()
     guest_profile_dir = OUTPUT_DIR / "chrome_guest_profile"
-    guest_profile_dir.mkdir(parents=True, exist_ok=True)
+    guest_profile_dir.mkdir(parents=True, exist_ok=True) 
 
     # Popen starts Chrome without making Python wait for Chrome to exit.
     subprocess.Popen(
