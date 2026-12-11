@@ -1,0 +1,5 @@
+# Streamlit application dependency
+streamlit>=1.40,<2.0
+
+# Test dependency
+pytest>=8.0,<9.0
